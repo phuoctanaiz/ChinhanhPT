@@ -68,3 +68,40 @@ def test_main_window_loads(qapp, tmp_path):
     qapp.processEvents()
     assert window.property("title") == "photo.png – ChinhanhPT"
     window.close()
+
+
+def test_editor_editing_flow(qapp, tmp_path):
+    src = tmp_path / "photo.png"
+    Image.new("RGB", (30, 10), (100, 100, 100)).save(src)
+    editor = Editor()
+    editor.openFile(str(src))
+    first = editor.revision
+
+    editor.previewAdjustment("brightness", 50)
+    assert not editor.canUndo  # đang kéo, chưa ghi lịch sử
+    editor.commitAdjustment("brightness", 50)
+    assert editor.canUndo and editor.isModified
+    assert editor.adjustments["brightness"] == 50
+    assert editor.revision > first
+
+    editor.rotate(90)
+    assert (editor.imageWidth, editor.imageHeight) == (10, 30)
+    editor.setFilter("sepia")
+    assert editor.filterId == "sepia"
+    assert not editor.thumbnail("bw").isNull()
+
+    assert editor.crop(0, 0, 1, 0.5)
+    assert (editor.imageWidth, editor.imageHeight) == (10, 15)
+
+    out = tmp_path / "out.png"
+    assert editor.saveAs(str(out))
+    saved = Image.open(out)
+    assert saved.size == (10, 15)
+    r, g, b = saved.convert("RGB").getpixel((5, 5))
+    assert r > b  # màu nâu cổ
+
+    editor.undo()
+    assert (editor.imageWidth, editor.imageHeight) == (10, 30)
+    editor.resetAll()
+    assert not editor.isModified
+    assert (editor.imageWidth, editor.imageHeight) == (30, 10)

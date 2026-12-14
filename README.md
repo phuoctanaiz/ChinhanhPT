@@ -31,7 +31,7 @@ Mỗi lần đẩy code, GitHub Actions build sẵn app. Vào tab **Actions**, m
 
 ## Cấu trúc
 
-- `src/chinhanhpt/core`: xử lý ảnh, không phụ thuộc giao diện
+- `src/chinhanhpt/core`: xử lý ảnh (mở/lưu, chỉnh màu, bộ lọc, lịch sử hoàn tác), không phụ thuộc giao diện
 - `src/chinhanhpt/ui`: cầu nối Python và giao diện QML
 - `src/chinhanhpt/qml`: giao diện
 - `tests`: test tự động
