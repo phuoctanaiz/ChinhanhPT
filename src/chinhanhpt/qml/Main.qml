@@ -8,7 +8,7 @@ ApplicationWindow {
 
     width: 1280
     height: 800
-    minimumWidth: 720
+    minimumWidth: 960
     minimumHeight: 480
     visible: true
     title: editor.hasImage ? editor.fileName + " – ChinhanhPT" : "ChinhanhPT"
@@ -29,6 +29,8 @@ ApplicationWindow {
     readonly property real maxZoom: 32
     property real zoom: 1
     property bool fitMode: true
+    property bool comparing: false
+    property real compareSplit: 0.5
 
     function fitZoom() {
         if (!editor.hasImage)
@@ -63,8 +65,10 @@ ApplicationWindow {
     }
 
     function openImage(url) {
-        if (editor.openFile(url))
+        if (editor.openFile(url)) {
+            comparing = false
             applyFit()
+        }
     }
 
     Connections {
@@ -72,6 +76,12 @@ ApplicationWindow {
         function onErrorOccurred(message) {
             errorDialog.text = message
             errorDialog.open()
+        }
+        function onStateChanged() {
+            if (window.fitMode)
+                window.zoom = window.fitZoom()
+            if (panel.cropping)
+                cropOverlay.reset()
         }
         function onMessageShown(message) {
             statusMessage.text = message
@@ -82,6 +92,8 @@ ApplicationWindow {
     // ---- Phím tắt ----
     Shortcut { sequences: [StandardKey.Open]; onActivated: openDialog.open() }
     Shortcut { sequences: ["Ctrl+Shift+S", StandardKey.SaveAs]; enabled: editor.hasImage; onActivated: window.openSaveDialog() }
+    Shortcut { sequences: [StandardKey.Undo]; enabled: editor.canUndo; onActivated: editor.undo() }
+    Shortcut { sequences: [StandardKey.Redo, "Ctrl+Y"]; enabled: editor.canRedo; onActivated: editor.redo() }
     Shortcut { sequence: "Ctrl+0"; enabled: editor.hasImage; onActivated: window.applyFit() }
     Shortcut { sequence: "Ctrl+1"; enabled: editor.hasImage; onActivated: window.setZoom(1) }
     Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; enabled: editor.hasImage; onActivated: window.setZoom(window.zoom * 1.25) }
@@ -124,6 +136,32 @@ ApplicationWindow {
                 ToolTip.text: "Lưu ảnh ra file mới (Ctrl+Shift+S)"
             }
 
+            ToolSeparator {}
+            ToolButton {
+                text: "Hoàn tác"
+                enabled: editor.canUndo
+                onClicked: editor.undo()
+                ToolTip.visible: hovered
+                ToolTip.text: "Hoàn tác (Ctrl+Z)"
+            }
+            ToolButton {
+                text: "Làm lại"
+                enabled: editor.canRedo
+                onClicked: editor.redo()
+                ToolTip.visible: hovered
+                ToolTip.text: "Làm lại (Ctrl+Y)"
+            }
+            ToolSeparator {}
+            ToolButton {
+                text: "So sánh"
+                checkable: true
+                checked: window.comparing
+                enabled: editor.hasImage && !panel.cropping
+                onClicked: window.comparing = !window.comparing
+                ToolTip.visible: hovered
+                ToolTip.text: "Kéo thanh giữa ảnh để so sánh trước và sau khi chỉnh màu"
+            }
+
             Item { Layout.fillWidth: true }
 
             ToolButton {
@@ -164,9 +202,14 @@ ApplicationWindow {
         }
     }
 
-    // ---- Vùng xem ảnh ----
-    Rectangle {
+    // ---- Vùng xem ảnh và bảng công cụ ----
+    RowLayout {
         anchors.fill: parent
+        spacing: 0
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
         color: "#18191c"
 
         Flickable {
@@ -192,12 +235,79 @@ ApplicationWindow {
                     anchors.centerIn: parent
                     width: editor.imageWidth * window.zoom
                     height: editor.imageHeight * window.zoom
-                    source: editor.hasImage ? "image://doc/" + editor.revision : ""
+                    source: editor.hasImage ? "image://doc/edited/" + editor.revision : ""
                     cache: false
                     asynchronous: false
                     smooth: true
                     mipmap: window.zoom < 1
                     fillMode: Image.Stretch
+
+                    // Nửa trái hiện ảnh chưa chỉnh màu khi so sánh.
+                    Item {
+                        visible: window.comparing && !panel.cropping
+                        width: parent.width * window.compareSplit
+                        height: parent.height
+                        clip: true
+
+                        Image {
+                            width: photo.width
+                            height: photo.height
+                            source: editor.hasImage ? "image://doc/before/" + editor.baseRevision : ""
+                            cache: false
+                            smooth: true
+                            mipmap: window.zoom < 1
+                        }
+                    }
+
+                    Rectangle {
+                        visible: window.comparing && !panel.cropping
+                        x: parent.width * window.compareSplit - 1
+                        width: 2
+                        height: parent.height
+                        color: "white"
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 28; height: 28; radius: 14
+                            color: "white"
+                            Label { anchors.centerIn: parent; text: "⇔"; color: "#1e1f22"; font.pixelSize: 16 }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -14
+                            cursorShape: Qt.SizeHorCursor
+                            onPositionChanged: function(mouse) {
+                                var p = mapToItem(photo, mouse.x, mouse.y)
+                                window.compareSplit = Math.max(0, Math.min(1, p.x / photo.width))
+                            }
+                        }
+                    }
+
+                    Label {
+                        visible: window.comparing && !panel.cropping
+                        text: "Trước"
+                        x: 10; y: 10
+                        padding: 4
+                        background: Rectangle { color: "#99000000"; radius: 4 }
+                    }
+                    Label {
+                        visible: window.comparing && !panel.cropping
+                        text: "Sau"
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        y: 10
+                        padding: 4
+                        background: Rectangle { color: "#99000000"; radius: 4 }
+                    }
+
+                    CropOverlay {
+                        id: cropOverlay
+                        anchors.fill: parent
+                        visible: panel.cropping
+                        ratio: panel.cropRatio
+                        imagePixelWidth: Math.max(1, editor.imageWidth)
+                        imagePixelHeight: Math.max(1, editor.imageHeight)
+                    }
                 }
             }
 
@@ -264,6 +374,23 @@ ApplicationWindow {
             border.width: 2
             radius: 12
         }
+    }
+
+    Rectangle { Layout.fillHeight: true; width: 1; color: "#34363b" }
+
+    EditPanel {
+        id: panel
+        Layout.preferredWidth: 300
+        Layout.fillHeight: true
+        onCroppingChanged: if (cropping) cropOverlay.reset()
+        onApplyCropRequested: {
+            if (editor.crop(cropOverlay.rx, cropOverlay.ry, cropOverlay.rw, cropOverlay.rh)) {
+                window.applyFit()
+                cropOverlay.reset()
+            }
+        }
+        onResetCropRequested: cropOverlay.reset()
+    }
     }
 
     // ---- Thanh trạng thái ----

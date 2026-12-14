@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: chinhanhpt
+Version: 0.1.0
+Summary: Ứng dụng chỉnh ảnh bằng AI chạy offline trên Windows
+Requires-Python: >=3.11
+Requires-Dist: PySide6>=6.7
+Requires-Dist: Pillow>=10.0
+Requires-Dist: numpy>=1.26
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: pyinstaller>=6.6; extra == "dev"
