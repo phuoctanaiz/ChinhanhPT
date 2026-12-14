@@ -13,3 +13,25 @@ Kế hoạch: xây từng phần, mỗi phần một pull request.
 6. Tô màu ảnh đen trắng
 7. Xử lý hàng loạt và thư viện ảnh
 8. Bộ cài và tự cập nhật
+
+## Chạy từ mã nguồn (Windows)
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"
+python -m chinhanhpt
+```
+
+Chạy test: `pytest -q`
+
+## Tải bản .exe để thử
+
+Mỗi lần đẩy code, GitHub Actions build sẵn app. Vào tab **Actions**, mở lần chạy mới nhất của "Build Windows", tải file **ChinhanhPT-windows** ở mục Artifacts, giải nén và chạy `ChinhanhPT.exe`.
+
+## Cấu trúc
+
+- `src/chinhanhpt/core`: xử lý ảnh, không phụ thuộc giao diện
+- `src/chinhanhpt/ui`: cầu nối Python và giao diện QML
+- `src/chinhanhpt/qml`: giao diện
+- `tests`: test tự động

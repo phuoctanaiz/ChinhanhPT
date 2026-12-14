@@ -1,0 +1,48 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Cài thư viện
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Chạy test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest -q
+
+      - name: Đóng gói .exe
+        run: >
+          pyinstaller --noconfirm --clean --windowed
+          --name ChinhanhPT
+          --paths src
+          --add-data "src/chinhanhpt/qml;chinhanhpt/qml"
+          packaging/run_chinhanhpt.py
+
+      - name: Chạy thử bản .exe
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\ChinhanhPT\ChinhanhPT.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "ChinhanhPT.exe thoát với mã $($p.ExitCode)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChinhanhPT-windows
+          path: dist/ChinhanhPT
+          retention-days: 14
